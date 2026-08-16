@@ -265,13 +265,17 @@
       <div class="logo-tagline">오늘의 마음을 천천히 들여다보세요.</div>
     </div>
     <div class="card">
-      <div class="step-question" style="font-size:16px; margin-bottom:14px;">이메일로 로그인</div>
-      <input type="email" id="login-email" class="text-input login-input" placeholder="you@example.com" autocomplete="email">
+      <div class="step-question" style="font-size:16px; margin-bottom:14px;">아이디로 로그인</div>
+      <input type="text" id="login-id" class="text-input login-input" placeholder="아이디" autocomplete="username">
+      <input type="password" id="login-password" class="text-input login-input" style="margin-top:10px;" placeholder="숫자 6자리" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password">
       <div class="login-message" id="login-message"></div>
-      <button class="btn btn-primary" style="width:100%; margin-top:14px;" onclick="handleSendMagicLink()">로그인 링크 받기</button>
+      <div class="step-nav" style="margin-top:14px;">
+        <button class="btn btn-secondary" onclick="handleSignUp()">회원가입</button>
+        <button class="btn btn-primary" onclick="handleSignIn()">로그인</button>
+      </div>
     </div>
     <div class="disclaimer">
-      입력한 이메일로 로그인 링크를 보내드려요. 링크를 누르면 자동으로 로그인됩니다.
+      아이디와 숫자 6자리 비밀번호로 로그인해요. 계정이 없다면 먼저 회원가입을 눌러주세요.
     </div>
   </div>
 
@@ -879,7 +883,7 @@ function renderTimeline() {
   renderCalendar();
 
   const emailLabel = document.getElementById('account-email-label');
-  if (emailLabel) emailLabel.textContent = currentUser ? currentUser.email : '';
+  if (emailLabel) emailLabel.textContent = currentUser ? (currentUser.user_metadata && currentUser.user_metadata.display_id) || currentUser.email : '';
 
   const records = recordsCache.slice().sort((a, b) => {
     const da = a.date + ' ' + a.time, db = b.date + ' ' + b.time;
@@ -1142,29 +1146,81 @@ function generatePatternSentences(records, weekRecords, prevWeekRecords, overall
 }
 
 /* ---------------------------------------------------------
-   인증 (이메일 매직링크)
+   인증 (아이디 + 숫자 6자리 비밀번호)
+   Supabase Auth는 이메일 형식을 요구하므로, 내부적으로
+   "아이디@bemind.local" 형태의 가짜 이메일로 변환해서 사용한다.
 --------------------------------------------------------- */
-async function handleSendMagicLink() {
-  const emailInput = document.getElementById('login-email');
-  const msgEl = document.getElementById('login-message');
-  const email = emailInput.value.trim();
+const FAKE_EMAIL_DOMAIN = 'bemind.local';
 
-  if (!email) {
-    msgEl.textContent = '이메일을 입력해주세요.';
+function readLoginForm() {
+  const idRaw = document.getElementById('login-id').value.trim();
+  const password = document.getElementById('login-password').value.trim();
+  return { idRaw, password };
+}
+
+function idToEmail(idRaw) {
+  const normalized = idRaw.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  return normalized + '@' + FAKE_EMAIL_DOMAIN;
+}
+
+async function handleSignIn() {
+  const msgEl = document.getElementById('login-message');
+  const { idRaw, password } = readLoginForm();
+
+  if (!idRaw || !password) {
+    msgEl.textContent = '아이디와 비밀번호를 입력해주세요.';
+    return;
+  }
+  if (!/^\d{6}$/.test(password)) {
+    msgEl.textContent = '비밀번호는 숫자 6자리여야 해요.';
     return;
   }
 
-  msgEl.textContent = '전송 중...';
-  const { error } = await supabaseClient.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: window.location.href.split('#')[0].split('?')[0] },
+  msgEl.textContent = '로그인 중...';
+  const { error } = await supabaseClient.auth.signInWithPassword({ email: idToEmail(idRaw), password });
+
+  if (error) {
+    msgEl.textContent = '로그인에 실패했어요. 아이디 또는 비밀번호를 확인해주세요.';
+    return;
+  }
+  msgEl.textContent = '';
+}
+
+async function handleSignUp() {
+  const msgEl = document.getElementById('login-message');
+  const { idRaw, password } = readLoginForm();
+
+  if (!idRaw || !password) {
+    msgEl.textContent = '아이디와 비밀번호를 입력해주세요.';
+    return;
+  }
+  if (!/^[a-zA-Z0-9._-]+$/.test(idRaw)) {
+    msgEl.textContent = '아이디는 영문, 숫자, ., _, - 만 사용할 수 있어요.';
+    return;
+  }
+  if (!/^\d{6}$/.test(password)) {
+    msgEl.textContent = '비밀번호는 숫자 6자리여야 해요.';
+    return;
+  }
+
+  msgEl.textContent = '가입 처리 중...';
+  const { data, error } = await supabaseClient.auth.signUp({
+    email: idToEmail(idRaw),
+    password,
+    options: { data: { display_id: idRaw } },
   });
 
   if (error) {
-    msgEl.textContent = '오류가 발생했어요: ' + error.message;
+    msgEl.textContent = error.message.includes('already registered')
+      ? '이미 사용 중인 아이디예요.'
+      : '가입에 실패했어요: ' + error.message;
     return;
   }
-  msgEl.textContent = '메일함을 확인해서 로그인 링크를 눌러주세요.';
+  if (data.session) {
+    msgEl.textContent = '';
+  } else {
+    msgEl.textContent = '가입 완료! 로그인 버튼을 눌러주세요.';
+  }
 }
 
 async function handleLogout() {
