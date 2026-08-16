@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>BeMind - 마음 기록</title>
+<style>
+  :root {
+    --bg: #FAF8F4;
+    --card: #FFFFFF;
+    --lavender: #B7A9DA;
+    --lavender-dark: #9584C4;
+    --sage: #A9C3A6;
+    --sage-dark: #86A883;
+    --text-main: #3A3733;
+    --text-sub: #8B8680;
+    --border: #EDE9E2;
+    --danger-bg: #FBEFE9;
+    --danger-text: #B4634A;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app {
+    max-width: 640px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: var(--bg);
+    position: relative;
+    padding-bottom: 84px;
+  }
+  .screen { display: none; padding: 24px 20px 20px; animation: fadein .25s ease; }
+  .screen.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ---------- Header ---------- */
+  .logo-area { text-align: center; margin: 16px 0 28px; }
+  .logo-text { font-size: 30px; font-weight: 700; color: var(--lavender-dark); letter-spacing: -0.5px; }
+  .logo-tagline { font-size: 14px; color: var(--text-sub); margin-top: 6px; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 10px rgba(60, 50, 40, 0.05);
+    border: 1px solid var(--border);
+  }
+  .cta-button {
+    width: 100%;
+    background: linear-gradient(135deg, var(--lavender), var(--lavender-dark));
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 20px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(149, 132, 196, 0.35);
+    margin-bottom: 22px;
+    transition: transform .12s ease;
+  }
+  .cta-button:active { transform: scale(0.98); }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; }
+  .summary-card {
+    background: var(--card);
+    border-radius: var(--radius-md);
+    padding: 14px 8px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .summary-card .s-label { font-size: 11.5px; color: var(--text-sub); margin-bottom: 6px; line-height: 1.3; }
+  .summary-card .s-value { font-size: 16px; font-weight: 700; color: var(--sage-dark); }
+  .summary-card .s-empty { font-size: 12px; color: var(--text-sub); line-height: 1.4; }
+
+  .section-title { font-size: 15px; font-weight: 700; color: var(--text-main); margin: 22px 0 10px; }
+
+  /* ---------- Bottom nav ---------- */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 640px;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-around;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    z-index: 50;
+  }
+  .nav-item {
+    background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--text-sub); font-size: 11px; font-family: inherit;
+    padding: 4px 10px;
+  }
+  .nav-item .nav-icon { font-size: 20px; }
+  .nav-item.active { color: var(--lavender-dark); font-weight: 700; }
+
+  /* ---------- Footer disclaimer ---------- */
+  .disclaimer {
+    font-size: 11px; color: var(--text-sub); text-align: center;
+    margin-top: 26px; line-height: 1.5; opacity: 0.85;
+  }
+
+  /* ---------- STEP flow ---------- */
+  .progress-wrap { margin-bottom: 22px; }
+  .progress-label { font-size: 12.5px; color: var(--text-sub); margin-bottom: 8px; text-align: right; }
+  .progress-bar-bg { height: 6px; background: var(--border); border-radius: 6px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--sage), var(--lavender)); transition: width .3s ease; }
+
+  .step-question { font-size: 19px; font-weight: 700; margin-bottom: 20px; line-height: 1.4; }
+
+  .emotion-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; }
+  .emotion-btn {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 8px;
+    text-align: center;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s ease;
+  }
+  .emotion-btn .e-emoji { font-size: 26px; display: block; margin-bottom: 6px; }
+  .emotion-btn .e-name { font-size: 14px; font-weight: 600; color: var(--text-main); }
+  .emotion-btn.selected { border-color: var(--lavender-dark); background: #F4F0FB; }
+
+  .intensity-display { text-align: center; margin-bottom: 26px; }
+  .intensity-num { font-size: 48px; font-weight: 800; color: var(--lavender-dark); }
+  .intensity-word { font-size: 14px; color: var(--text-sub); margin-top: 4px; }
+  .intensity-buttons { display: flex; gap: 8px; justify-content: space-between; }
+  .intensity-btn {
+    flex: 1; aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--card);
+    font-size: 16px; font-weight: 700; color: var(--text-sub);
+    cursor: pointer; font-family: inherit;
+  }
+  .intensity-btn.selected { background: var(--sage); border-color: var(--sage-dark); color: #fff; }
+
+  textarea.text-input {
+    width: 100%; min-height: 130px;
+    border: 2px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px; font-size: 15px; font-family: inherit; color: var(--text-main);
+    resize: vertical; background: var(--card);
+  }
+  textarea.text-input:focus { outline: none; border-color: var(--lavender); }
+  .char-count { text-align: right; font-size: 12px; color: var(--text-sub); margin-top: 6px; }
+
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .chip {
+    border: 2px solid var(--border); background: var(--card);
+    border-radius: 999px; padding: 10px 16px; font-size: 13.5px;
+    cursor: pointer; font-family: inherit; color: var(--text-main);
+  }
+  .chip.selected { background: var(--lavender); border-color: var(--lavender-dark); color: #fff; }
+
+  .safety-box {
+    background: var(--danger-bg); border: 1px solid #EAC7B8;
+    border-radius: var(--radius-md); padding: 16px; margin: 14px 0;
+    font-size: 13.5px; color: var(--danger-text); line-height: 1.6;
+  }
+  .safety-box strong { display: block; margin-bottom: 6px; font-size: 14px; }
+
+  .step-nav { display: flex; gap: 10px; margin-top: 26px; }
+  .btn {
+    flex: 1; padding: 16px; border-radius: var(--radius-md); border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .btn-primary { background: var(--lavender-dark); color: #fff; }
+  .btn-primary:disabled { background: #D8D2E8; cursor: not-allowed; }
+  .btn-secondary { background: var(--card); color: var(--text-main); border: 2px solid var(--border); }
+  .btn-outline-danger { background: var(--card); color: var(--danger-text); border: 2px solid #EAC7B8; }
+
+  /* ---------- Complete screen ---------- */
+  .complete-icon { text-align: center; font-size: 52px; margin: 20px 0 10px; }
+  .complete-title { text-align: center; font-size: 20px; font-weight: 700; margin-bottom: 24px; }
+  .summary-block { margin-bottom: 14px; }
+  .summary-block .b-label { font-size: 12.5px; color: var(--text-sub); margin-bottom: 6px; }
+  .summary-block .b-value { font-size: 15px; font-weight: 600; line-height: 1.5; }
+
+  /* ---------- Calendar ---------- */
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-header button { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-sub); padding: 6px 10px; }
+  .cal-title { font-weight: 700; font-size: 15px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal-dow { font-size: 11px; color: var(--text-sub); padding: 4px 0; }
+  .cal-day {
+    aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm); font-size: 12px; color: var(--text-main); position: relative;
+  }
+  .cal-day.empty { visibility: hidden; }
+  .cal-day.today { border: 1.5px solid var(--lavender-dark); }
+  .cal-day .cal-emoji { font-size: 15px; }
+  .cal-day .cal-num { font-size: 10px; color: var(--text-sub); margin-top: 1px; }
+
+  /* ---------- Timeline ---------- */
+  .timeline-card { cursor: pointer; }
+  .tl-date { font-size: 12.5px; color: var(--text-sub); margin-bottom: 6px; }
+  .tl-emotion-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .tl-emoji { font-size: 22px; }
+  .tl-emotion-name { font-weight: 700; font-size: 15px; }
+  .tl-intensity-dots { font-size: 13px; letter-spacing: 2px; color: var(--lavender-dark); }
+  .tl-event { font-size: 14px; color: var(--text-main); line-height: 1.5; margin-bottom: 8px; }
+  .tl-actions { font-size: 12.5px; color: var(--sage-dark); }
+  .tl-detail { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); display: none; }
+  .tl-detail.expanded { display: block; }
+  .tl-detail .d-row { margin-bottom: 10px; }
+  .tl-detail .d-label { font-size: 11.5px; color: var(--text-sub); margin-bottom: 3px; }
+  .tl-detail .d-value { font-size: 13.5px; line-height: 1.5; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text-sub); font-size: 14px; line-height: 1.6; }
+
+  /* ---------- Report ---------- */
+  .report-stat-row { display: flex; gap: 10px; margin-bottom: 14px; }
+  .report-stat { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; text-align: center; }
+  .report-stat .r-label { font-size: 12px; color: var(--text-sub); margin-bottom: 8px; }
+  .report-stat .r-value { font-size: 20px; font-weight: 800; color: var(--lavender-dark); }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { width: 66px; font-size: 13px; flex-shrink: 0; }
+  .bar-track { flex: 1; background: var(--border); border-radius: 6px; height: 16px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--sage), var(--lavender)); border-radius: 6px; }
+  .bar-count { width: 22px; font-size: 12.5px; color: var(--text-sub); text-align: right; flex-shrink: 0; }
+  .action-rank-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .action-rank-row:last-child { border-bottom: none; }
+  .action-rank-num { font-weight: 800; color: var(--sage-dark); width: 20px; }
+  .action-rank-name { flex: 1; font-size: 14px; font-weight: 600; }
+  .action-rank-count { font-size: 12.5px; color: var(--text-sub); }
+  .pattern-sentence { font-size: 14px; line-height: 1.7; padding: 10px 0; }
+  .pattern-sentence:before { content: "· "; color: var(--lavender-dark); font-weight: 700; }
+
+  .danger-zone { margin-top: 30px; }
+  .danger-zone .btn { width: 100%; margin-bottom: 10px; }
+
+  @media (min-width: 641px) {
+    #app { box-shadow: 0 0 30px rgba(0,0,0,0.06); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME SCREEN ============ -->
+  <div class="screen" id="screen-home">
+    <div class="logo-area">
+      <div class="logo-text">BeMind</div>
+      <div class="logo-tagline">오늘의 마음을 천천히 들여다보세요.</div>
+    </div>
+
+    <button class="cta-button" onclick="startRecordFlow()">오늘의 마음 기록하기</button>
+
+    <div class="summary-grid" id="home-summary"></div>
+
+    <div class="disclaimer">
+      BeMind는 감정 기록과 자기이해를 돕기 위한 서비스이며 의료적 진단이나 치료를 제공하지 않습니다.
+    </div>
+  </div>
+
+  <!-- ============ RECORD FLOW SCREEN ============ -->
+  <div class="screen" id="screen-record">
+    <div class="progress-wrap">
+      <div class="progress-label" id="progress-label">1 / 6</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-bar-fill" style="width:16.6%"></div></div>
+    </div>
+    <div id="step-content"></div>
+  </div>
+
+  <!-- ============ COMPLETE SCREEN ============ -->
+  <div class="screen" id="screen-complete">
+    <div class="complete-icon">🌿</div>
+    <div class="complete-title">오늘의 마음을 기록했어요.</div>
+    <div class="card" id="complete-summary"></div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="showScreen('timeline')">내 기록 보기</button>
+      <button class="btn btn-primary" onclick="showScreen('home')">홈으로 돌아가기</button>
+    </div>
+  </div>
+
+  <!-- ============ TIMELINE SCREEN ============ -->
+  <div class="screen" id="screen-timeline">
+    <div class="logo-area" style="margin-bottom:20px;">
+      <div class="logo-text" style="font-size:22px;">내 기록</div>
+    </div>
+
+    <div class="card">
+      <div class="cal-header">
+        <button onclick="changeCalendarMonth(-1)">‹</button>
+        <div class="cal-title" id="cal-title"></div>
+        <button onclick="changeCalendarMonth(1)">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+
+    <div class="section-title">전체 기록</div>
+    <div id="timeline-list"></div>
+
+    <div class="danger-zone">
+      <button class="btn btn-secondary" onclick="addSampleRecords()">샘플 기록 추가</button>
+      <button class="btn btn-outline-danger" onclick="handleDeleteAll()">모든 기록 삭제</button>
+    </div>
+
+    <div class="disclaimer">
+      BeMind는 감정 기록과 자기이해를 돕기 위한 서비스이며 의료적 진단이나 치료를 제공하지 않습니다.
+    </div>
+  </div>
+
+  <!-- ============ REPORT SCREEN ============ -->
+  <div class="screen" id="screen-report">
+    <div class="logo-area" style="margin-bottom:20px;">
+      <div class="logo-text" style="font-size:22px;">마음 리포트</div>
+    </div>
+    <div id="report-content"></div>
+    <div class="disclaimer">
+      BeMind는 감정 기록과 자기이해를 돕기 위한 서비스이며 의료적 진단이나 치료를 제공하지 않습니다.
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <div class="bottom-nav" id="bottom-nav">
+    <button class="nav-item" data-nav="home" onclick="showScreen('home')"><span class="nav-icon">🏠</span>홈</button>
+    <button class="nav-item" data-nav="record" onclick="startRecordFlow()"><span class="nav-icon">✍️</span>마음 기록</button>
+    <button class="nav-item" data-nav="timeline" onclick="showScreen('timeline')"><span class="nav-icon">📖</span>내 기록</button>
+    <button class="nav-item" data-nav="report" onclick="showScreen('report')"><span class="nav-icon">📊</span>마음 리포트</button>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   BeMind - 감정 기록 및 자기이해 웹앱 (MVP)
+   단일 HTML SPA / Vanilla JS / localStorage 기반
+========================================================= */
+
+const STORAGE_KEY = 'bemind_records';
+
+/* ---------------------------------------------------------
+   감정 / 신체반응 / 도움행동 정의
+--------------------------------------------------------- */
+const EMOTIONS = [
+  { key: '행복',  emoji: '😊' },
+  { key: '편안함', emoji: '😌' },
+  { key: '설렘',  emoji: '🥰' },
+  { key: '슬픔',  emoji: '😔' },
+  { key: '불안',  emoji: '😟' },
+  { key: '답답함', emoji: '😤' },
+  { key: '화남',  emoji: '😠' },
+  { key: '외로움', emoji: '🥺' },
+  { key: '피곤함', emoji: '😪' },
+  { key: '기타',  emoji: '🤔' },
+];
+
+const BODY_REACTIONS = [
+  '가슴이 답답함', '심장이 빨리 뜀', '머리가 무거움', '어깨가 긴장됨',
+  '배가 불편함', '몸이 가벼움', '편안함', '특별한 변화 없음', '기타'
+];
+
+const HELPFUL_ACTIONS = [
+  '산책', '운동', '음악 듣기', '친구와 대화', '가족과 대화',
+  '혼자 쉬기', '잠자기', '맛있는 음식', '게임 / 취미', '아직 모르겠음', '기타'
+];
+
+const INTENSITY_WORDS = { 1: '아주 약함', 2: '약함', 3: '보통', 4: '강함', 5: '매우 강함' };
+
+const CRISIS_KEYWORDS = ['죽고싶다', '자살', '사라지고싶다', '살기싫다', '죽고 싶다', '사라지고 싶다', '살기 싫다'];
+
+function emojiOf(emotionKey) {
+  const found = EMOTIONS.find(e => e.key === emotionKey);
+  return found ? found.emoji : '🤔';
+}
+
+/* ---------------------------------------------------------
+   후속 질문 생성 (규칙 기반 - 추후 AI API 연동 가능하도록 분리)
+--------------------------------------------------------- */
+function generateFollowUpQuestion(emotion, userText) {
+  const map = {
+    '불안':   '그 불안이 가장 강해진 순간은 언제였나요?',
+    '답답함': '무엇이 가장 마음에 걸리고 있나요?',
+    '슬픔':   '오늘 특히 마음이 무거웠던 순간이 있었나요?',
+    '화남':   '어떤 상황에서 가장 화가 났나요?',
+    '외로움': '오늘 누군가와 연결되고 싶다고 느낀 순간이 있었나요?',
+    '행복':   '오늘 가장 기분 좋았던 순간은 무엇인가요?',
+    '편안함': '오늘 마음이 편안해지는 데 도움이 된 것은 무엇인가요?',
+    '설렘':   '무엇이 그 설렘을 느끼게 했나요?',
+    '피곤함': '오늘 무엇이 가장 많은 에너지를 사용하게 했나요?',
+    '기타':   '이 감정을 조금 더 자세히 표현한다면 어떤 느낌인가요?',
+  };
+  return map[emotion] || map['기타'];
+}
+
+/* ---------------------------------------------------------
+   위기 표현 감지
+--------------------------------------------------------- */
+function containsCrisisExpression(text) {
+  if (!text) return false;
+  const normalized = text.replace(/\s/g, '');
+  return CRISIS_KEYWORDS.some(kw => normalized.includes(kw.replace(/\s/g, '')));
+}
+
+/* ---------------------------------------------------------
+   localStorage 불러오기 / 감정 기록 저장
+--------------------------------------------------------- */
+function loadEmotionRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistRecords(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function saveEmotionRecord(record) {
+  const records = loadEmotionRecords();
+  const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
+  record.id = nextId;
+  records.push(record);
+  persistRecords(records);
+  return record;
+}
+
+function deleteAllRecords() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+/* ---------------------------------------------------------
+   화면 전환
+--------------------------------------------------------- */
+let currentScreen = 'home';
+
+function showScreen(name) {
+  currentScreen = name;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+
+  const nav = document.getElementById('bottom-nav');
+  const showNav = ['home', 'timeline', 'report'].includes(name);
+  nav.style.display = showNav ? 'flex' : 'none';
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.nav === name);
+  });
+
+  if (name === 'home') renderHome();
+  if (name === 'timeline') renderTimeline();
+  if (name === 'report') renderReport();
+
+  window.scrollTo(0, 0);
+}
+
+/* ---------------------------------------------------------
+   홈 화면 렌더링
+--------------------------------------------------------- */
+function renderHome() {
+  const records = loadEmotionRecords();
+  const weekRecords = getRecordsInLastNDays(records, 7);
+
+  const container = document.getElementById('home-summary');
+
+  if (records.length === 0) {
+    container.innerHTML = `
+      <div class="summary-card"><div class="s-empty">첫 마음 기록을<br>남겨보세요.</div></div>
+      <div class="summary-card"><div class="s-empty">첫 마음 기록을<br>남겨보세요.</div></div>
+      <div class="summary-card"><div class="s-empty">첫 마음 기록을<br>남겨보세요.</div></div>
+    `;
+    return;
+  }
+
+  const stats = calculateEmotionStats(weekRecords.length ? weekRecords : records);
+  const topEmotion = stats.mostFrequentEmotion;
+
+  container.innerHTML = `
+    <div class="summary-card">
+      <div class="s-label">이번 주 기록</div>
+      <div class="s-value">${weekRecords.length}회</div>
+    </div>
+    <div class="summary-card">
+      <div class="s-label">가장 많이 느낀 감정</div>
+      <div class="s-value">${topEmotion ? emojiOf(topEmotion) + ' ' + topEmotion : '-'}</div>
+    </div>
+    <div class="summary-card">
+      <div class="s-label">평균 감정 강도</div>
+      <div class="s-value">${stats.averageIntensity.toFixed(1)} / 5</div>
+    </div>
+  `;
+}
+
+function getRecordsInLastNDays(records, n) {
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setDate(cutoff.getDate() - (n - 1));
+  return records.filter(r => new Date(r.date + 'T00:00:00') >= cutoff);
+}
+
+/* ---------------------------------------------------------
+   기록 화면 - STEP 흐름 상태
+--------------------------------------------------------- */
+const TOTAL_STEPS = 6;
+let currentStep = 1;
+let draft = null;
+
+function startRecordFlow() {
+  draft = { emotion: null, intensity: null, event: '', detail: '', bodyReaction: [], helpfulActions: [] };
+  currentStep = 1;
+  showScreen('record');
+  renderStep();
+}
+
+function updateProgress() {
+  document.getElementById('progress-label').textContent = currentStep + ' / ' + TOTAL_STEPS;
+  document.getElementById('progress-bar-fill').style.width = (currentStep / TOTAL_STEPS * 100) + '%';
+}
+
+function renderStep() {
+  updateProgress();
+  const el = document.getElementById('step-content');
+
+  if (currentStep === 1) el.innerHTML = renderStepEmotion();
+  else if (currentStep === 2) el.innerHTML = renderStepIntensity();
+  else if (currentStep === 3) el.innerHTML = renderStepEvent();
+  else if (currentStep === 4) el.innerHTML = renderStepFollowUp();
+  else if (currentStep === 5) el.innerHTML = renderStepBody();
+  else if (currentStep === 6) el.innerHTML = renderStepActions();
+}
+
+/* --- STEP 1: 감정 선택 --- */
+function renderStepEmotion() {
+  const cards = EMOTIONS.map(e => `
+    <button class="emotion-btn ${draft.emotion === e.key ? 'selected' : ''}" onclick="selectEmotion('${e.key}')">
+      <span class="e-emoji">${e.emoji}</span>
+      <span class="e-name">${e.key}</span>
+    </button>
+  `).join('');
+
+  return `
+    <div class="step-question">지금 가장 가까운 감정은 무엇인가요?</div>
+    <div class="emotion-grid">${cards}</div>
+    <div class="step-nav">
+      <button class="btn btn-primary" style="flex:1" ${draft.emotion ? '' : 'disabled'} onclick="goToStep(2)">다음</button>
+    </div>
+  `;
+}
+function selectEmotion(key) {
+  draft.emotion = key;
+  renderStep();
+}
+
+/* --- STEP 2: 감정 강도 --- */
+function renderStepIntensity() {
+  const buttons = [1,2,3,4,5].map(n => `
+    <button class="intensity-btn ${draft.intensity === n ? 'selected' : ''}" onclick="selectIntensity(${n})">${n}</button>
+  `).join('');
+
+  return `
+    <div class="step-question">이 감정은 지금 얼마나 강한가요?</div>
+    <div class="intensity-display">
+      <div class="intensity-num">${draft.intensity || '-'}</div>
+      <div class="intensity-word">${draft.intensity ? INTENSITY_WORDS[draft.intensity] : '아래에서 선택해주세요'}</div>
+    </div>
+    <div class="intensity-buttons">${buttons}</div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="goToStep(1)">이전</button>
+      <button class="btn btn-primary" ${draft.intensity ? '' : 'disabled'} onclick="goToStep(3)">다음</button>
+    </div>
+  `;
+}
+function selectIntensity(n) {
+  draft.intensity = n;
+  renderStep();
+}
+
+/* --- STEP 3: 오늘 있었던 일 --- */
+function renderStepEvent() {
+  const crisisWarning = containsCrisisExpression(draft.event) ? renderSafetyBox() : '';
+  return `
+    <div class="step-question">오늘 어떤 일이 있었나요?</div>
+    <textarea class="text-input" id="event-input" maxlength="500"
+      placeholder="오늘 있었던 일이나 지금 떠오르는 생각을 편하게 적어보세요."
+      oninput="onEventInput(this.value)">${draft.event}</textarea>
+    <div class="char-count"><span id="event-char-count">${draft.event.length}</span> / 500</div>
+    <div id="event-safety-slot">${crisisWarning}</div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="goToStep(2)">이전</button>
+      <button class="btn btn-primary" onclick="goToStep(4)">다음</button>
+    </div>
+  `;
+}
+function onEventInput(value) {
+  draft.event = value;
+  document.getElementById('event-char-count').textContent = value.length;
+  document.getElementById('event-safety-slot').innerHTML = containsCrisisExpression(value) ? renderSafetyBox() : '';
+}
+
+/* --- STEP 4: 감정 구체화 질문 --- */
+function renderStepFollowUp() {
+  const question = generateFollowUpQuestion(draft.emotion, draft.event);
+  const crisisWarning = containsCrisisExpression(draft.detail) ? renderSafetyBox() : '';
+  return `
+    <div class="step-question">${question}</div>
+    <textarea class="text-input" id="detail-input" maxlength="500"
+      placeholder="편하게 적어보세요."
+      oninput="onDetailInput(this.value)">${draft.detail}</textarea>
+    <div class="char-count"><span id="detail-char-count">${draft.detail.length}</span> / 500</div>
+    <div id="detail-safety-slot">${crisisWarning}</div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="goToStep(3)">이전</button>
+      <button class="btn btn-primary" onclick="goToStep(5)">다음</button>
+    </div>
+  `;
+}
+function onDetailInput(value) {
+  draft.detail = value;
+  document.getElementById('detail-char-count').textContent = value.length;
+  document.getElementById('detail-safety-slot').innerHTML = containsCrisisExpression(value) ? renderSafetyBox() : '';
+}
+
+function renderSafetyBox() {
+  return `
+    <div class="safety-box">
+      <strong>잠시, 이 이야기를 전하고 싶어요</strong>
+      지금 혼자 감당하기 어려운 마음을 겪고 있다면 기록만으로 버티려고 하지 않아도 괜찮습니다. 가까운 사람이나 전문적인 도움을 받을 수 있는 기관에 연결되는 것을 우선 고려해주세요.<br><br>
+      긴급한 위험이 있다면 지역 응급서비스 또는 전문기관에 도움을 요청하세요.
+    </div>
+  `;
+}
+
+/* --- STEP 5: 몸의 반응 --- */
+function renderStepBody() {
+  const chips = BODY_REACTIONS.map(r => `
+    <button class="chip ${draft.bodyReaction.includes(r) ? 'selected' : ''}" onclick="toggleBodyReaction('${r}')">${r}</button>
+  `).join('');
+
+  return `
+    <div class="step-question">몸에서는 어떤 느낌이 있었나요?</div>
+    <div class="chip-grid">${chips}</div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="goToStep(4)">이전</button>
+      <button class="btn btn-primary" onclick="goToStep(6)">다음</button>
+    </div>
+  `;
+}
+function toggleBodyReaction(r) {
+  const idx = draft.bodyReaction.indexOf(r);
+  if (idx >= 0) draft.bodyReaction.splice(idx, 1);
+  else draft.bodyReaction.push(r);
+  renderStep();
+}
+
+/* --- STEP 6: 도움이 된 행동 --- */
+function renderStepActions() {
+  const chips = HELPFUL_ACTIONS.map(a => `
+    <button class="chip ${draft.helpfulActions.includes(a) ? 'selected' : ''}" onclick="toggleHelpfulAction('${a}')">${a}</button>
+  `).join('');
+
+  return `
+    <div class="step-question">오늘 마음에 조금이라도 도움이 된 행동이 있었나요?</div>
+    <div class="chip-grid">${chips}</div>
+    <div class="step-nav">
+      <button class="btn btn-secondary" onclick="goToStep(5)">이전</button>
+      <button class="btn btn-primary" onclick="finishRecord()">오늘의 마음 저장하기</button>
+    </div>
+  `;
+}
+function toggleHelpfulAction(a) {
+  const idx = draft.helpfulActions.indexOf(a);
+  if (idx >= 0) draft.helpfulActions.splice(idx, 1);
+  else draft.helpfulActions.push(a);
+  renderStep();
+}
+
+function goToStep(n) {
+  currentStep = n;
+  renderStep();
+}
+
+/* ---------------------------------------------------------
+   기록 저장 완료 처리
+--------------------------------------------------------- */
+function finishRecord() {
+  const now = new Date();
+  const record = {
+    date: formatDateISO(now),
+    time: formatTimeHM(now),
+    emotion: draft.emotion,
+    intensity: draft.intensity,
+    event: draft.event,
+    detail: draft.detail,
+    bodyReaction: draft.bodyReaction,
+    helpfulActions: draft.helpfulActions,
+  };
+  const saved = saveEmotionRecord(record);
+  renderCompleteScreen(saved);
+  showScreen('complete');
+}
+
+function renderCompleteScreen(record) {
+  const el = document.getElementById('complete-summary');
+  el.innerHTML = `
+    <div class="summary-block">
+      <div class="b-label">오늘의 감정</div>
+      <div class="b-value">${emojiOf(record.emotion)} ${record.emotion} · 강도 ${record.intensity}/5</div>
+    </div>
+    <div class="summary-block">
+      <div class="b-label">오늘의 이야기</div>
+      <div class="b-value">${record.event ? '"' + escapeHTML(record.event) + '"' : '기록된 내용이 없어요.'}</div>
+    </div>
+    <div class="summary-block">
+      <div class="b-label">도움이 된 행동</div>
+      <div class="b-value">${record.helpfulActions.length ? record.helpfulActions.join(' · ') : '선택한 행동이 없어요.'}</div>
+    </div>
+  `;
+}
+
+/* ---------------------------------------------------------
+   날짜 유틸
+--------------------------------------------------------- */
+function formatDateISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function formatTimeHM(d) {
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${h}:${min}`;
+}
+function formatDateKR(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return `${m}월 ${d}일`;
+}
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* ---------------------------------------------------------
+   캘린더 생성
+--------------------------------------------------------- */
+let calendarDate = new Date();
+
+function changeCalendarMonth(delta) {
+  calendarDate.setMonth(calendarDate.getMonth() + delta);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const records = loadEmotionRecords();
+  const recordByDate = {};
+  records.forEach(r => { recordByDate[r.date] = r; }); // 같은 날 여러 기록이면 마지막 기록 표시
+
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+
+  document.getElementById('cal-title').textContent = `${year}년 ${month + 1}월`;
+
+  const firstDay = new Date(year, month, 1);
+  const startWeekday = firstDay.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayStr = formatDateISO(new Date());
+
+  const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
+  let html = dowNames.map(d => `<div class="cal-dow">${d}</div>`).join('');
+
+  for (let i = 0; i < startWeekday; i++) {
+    html += `<div class="cal-day empty"></div>`;
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const rec = recordByDate[dateStr];
+    const isToday = dateStr === todayStr;
+    html += `
+      <div class="cal-day ${isToday ? 'today' : ''}">
+        ${rec ? `<span class="cal-emoji">${emojiOf(rec.emotion)}</span>` : `<span class="cal-num">${day}</span>`}
+        ${rec ? `<span class="cal-num">${day}</span>` : ''}
+      </div>
+    `;
+  }
+
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+/* ---------------------------------------------------------
+   타임라인(내 기록) 화면 생성
+--------------------------------------------------------- */
+let expandedRecordId = null;
+
+function renderTimeline() {
+  renderCalendar();
+
+  const records = loadEmotionRecords().slice().sort((a, b) => {
+    const da = a.date + ' ' + a.time, db = b.date + ' ' + b.time;
+    return db.localeCompare(da);
+  });
+
+  const listEl = document.getElementById('timeline-list');
+
+  if (records.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">아직 기록이 없어요.<br>오늘의 마음을 기록해보세요.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = records.map(r => {
+    const dots = '●'.repeat(r.intensity) + '○'.repeat(5 - r.intensity);
+    const expanded = expandedRecordId === r.id;
+    return `
+      <div class="card timeline-card" onclick="toggleRecordDetail(${r.id})">
+        <div class="tl-date">${formatDateKR(r.date)} · ${r.time}</div>
+        <div class="tl-emotion-row">
+          <span class="tl-emoji">${emojiOf(r.emotion)}</span>
+          <span class="tl-emotion-name">${r.emotion}</span>
+          <span class="tl-intensity-dots">${dots}</span>
+        </div>
+        ${r.event ? `<div class="tl-event">"${escapeHTML(r.event)}"</div>` : ''}
+        ${r.helpfulActions.length ? `<div class="tl-actions">도움이 된 행동 · ${r.helpfulActions.join(' · ')}</div>` : ''}
+        <div class="tl-detail ${expanded ? 'expanded' : ''}">
+          ${r.detail ? `<div class="d-row"><div class="d-label">감정 이야기</div><div class="d-value">${escapeHTML(r.detail)}</div></div>` : ''}
+          <div class="d-row"><div class="d-label">몸의 반응</div><div class="d-value">${r.bodyReaction.length ? r.bodyReaction.join(' · ') : '기록 없음'}</div></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleRecordDetail(id) {
+  expandedRecordId = expandedRecordId === id ? null : id;
+  renderTimeline();
+}
+
+/* ---------------------------------------------------------
+   샘플 데이터 생성 / 전체 삭제
+--------------------------------------------------------- */
+function addSampleRecords() {
+  const samples = [
+    { offset: 9, emotion: '불안',   intensity: 4, event: '내일 발표가 있어서 계속 걱정됐다.', detail: '발표 준비가 부족하다고 느낄 때 가장 불안했다.', bodyReaction: ['심장이 빨리 뜀', '어깨가 긴장됨'], helpfulActions: ['산책', '음악 듣기'] },
+    { offset: 8, emotion: '피곤함', intensity: 3, event: '야근이 이어져서 체력이 떨어졌다.', detail: '오후 회의가 가장 에너지를 많이 썼다.', bodyReaction: ['머리가 무거움'], helpfulActions: ['잠자기', '혼자 쉬기'] },
+    { offset: 7, emotion: '행복',   intensity: 4, event: '오랜만에 친구를 만나서 즐거웠다.', detail: '카페에서 웃으며 이야기 나눈 순간이 가장 좋았다.', bodyReaction: ['몸이 가벼움'], helpfulActions: ['친구와 대화', '맛있는 음식'] },
+    { offset: 6, emotion: '답답함', intensity: 3, event: '계획한 일이 자꾸 밀렸다.', detail: '일정이 뜻대로 되지 않는 게 가장 마음에 걸렸다.', bodyReaction: ['가슴이 답답함'], helpfulActions: ['산책'] },
+    { offset: 5, emotion: '편안함', intensity: 4, event: '주말이라 집에서 여유롭게 쉬었다.', detail: '좋아하는 음악을 들은 게 도움이 됐다.', bodyReaction: ['편안함'], helpfulActions: ['음악 듣기', '혼자 쉬기'] },
+    { offset: 4, emotion: '불안',   intensity: 3, event: '결과 발표를 기다리는 중이다.', detail: '연락이 늦어질 때 불안이 커졌다.', bodyReaction: ['배가 불편함'], helpfulActions: ['운동'] },
+    { offset: 3, emotion: '행복',   intensity: 5, event: '가족과 저녁을 함께 먹었다.', detail: '다 같이 웃었던 순간이 가장 좋았다.', bodyReaction: ['몸이 가벼움'], helpfulActions: ['가족과 대화', '맛있는 음식'] },
+    { offset: 2, emotion: '피곤함', intensity: 2, event: '평범하게 하루를 보냈다.', detail: '특별히 힘든 일은 없었다.', bodyReaction: ['특별한 변화 없음'], helpfulActions: ['잠자기'] },
+    { offset: 1, emotion: '답답함', intensity: 4, event: '오해가 생겨서 마음이 불편했다.', detail: '설명이 잘 전달되지 않아 답답했다.', bodyReaction: ['가슴이 답답함', '어깨가 긴장됨'], helpfulActions: ['산책', '음악 듣기'] },
+    { offset: 0, emotion: '편안함', intensity: 3, event: '오늘은 무리하지 않고 천천히 보냈다.', detail: '산책하며 생각을 정리한 게 좋았다.', bodyReaction: ['편안함'], helpfulActions: ['산책'] },
+  ];
+
+  const records = loadEmotionRecords();
+  let nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
+
+  samples.forEach(s => {
+    const d = new Date();
+    d.setDate(d.getDate() - s.offset);
+    records.push({
+      id: nextId++,
+      date: formatDateISO(d),
+      time: '21:0' + (s.offset % 6),
+      emotion: s.emotion,
+      intensity: s.intensity,
+      event: s.event,
+      detail: s.detail,
+      bodyReaction: s.bodyReaction,
+      helpfulActions: s.helpfulActions,
+    });
+  });
+
+  persistRecords(records);
+  renderTimeline();
+  if (currentScreen === 'home') renderHome();
+  if (currentScreen === 'report') renderReport();
+}
+
+function handleDeleteAll() {
+  if (confirm('정말 모든 기록을 삭제하시겠어요?')) {
+    deleteAllRecords();
+    renderTimeline();
+  }
+}
+
+/* ---------------------------------------------------------
+   감정 통계 계산
+--------------------------------------------------------- */
+function calculateEmotionStats(records) {
+  if (records.length === 0) {
+    return { emotionCounts: {}, mostFrequentEmotion: null, averageIntensity: 0, actionCounts: {} };
+  }
+
+  const emotionCounts = {};
+  let intensitySum = 0;
+  const actionCounts = {};
+
+  records.forEach(r => {
+    emotionCounts[r.emotion] = (emotionCounts[r.emotion] || 0) + 1;
+    intensitySum += r.intensity;
+    (r.helpfulActions || []).forEach(a => {
+      actionCounts[a] = (actionCounts[a] || 0) + 1;
+    });
+  });
+
+  const mostFrequentEmotion = Object.keys(emotionCounts).reduce((a, b) =>
+    emotionCounts[a] >= emotionCounts[b] ? a : b
+  );
+
+  return {
+    emotionCounts,
+    mostFrequentEmotion,
+    averageIntensity: intensitySum / records.length,
+    actionCounts,
+  };
+}
+
+/* ---------------------------------------------------------
+   패턴 리포트 생성
+--------------------------------------------------------- */
+function renderReport() {
+  const records = loadEmotionRecords();
+  const el = document.getElementById('report-content');
+
+  if (records.length < 3) {
+    el.innerHTML = `
+      <div class="empty-state card">
+        아직 마음의 패턴을 찾기에는 기록이 조금 부족해요.<br><br>
+        몇 번 더 기록하면 자주 나타나는 감정과 도움이 되는 행동을 함께 살펴볼 수 있어요.
+      </div>
+    `;
+    return;
+  }
+
+  const report = generateEmotionReport(records);
+
+  const barsHTML = report.emotionBars.map(b => `
+    <div class="bar-row">
+      <div class="bar-label">${emojiOf(b.emotion)} ${b.emotion}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.percent}%"></div></div>
+      <div class="bar-count">${b.count}</div>
+    </div>
+  `).join('');
+
+  const actionsHTML = report.topActions.length ? report.topActions.map((a, i) => `
+    <div class="action-rank-row">
+      <div class="action-rank-num">${i + 1}</div>
+      <div class="action-rank-name">${a.name}</div>
+      <div class="action-rank-count">${a.count}회</div>
+    </div>
+  `).join('') : `<div class="empty-state">아직 기록된 행동이 없어요.</div>`;
+
+  const sentencesHTML = report.patternSentences.map(s => `<div class="pattern-sentence">${s}</div>`).join('');
+
+  el.innerHTML = `
+    <div class="report-stat-row">
+      <div class="report-stat">
+        <div class="r-label">이번 주 마음 기록</div>
+        <div class="r-value">${report.weekCount}회</div>
+      </div>
+      <div class="report-stat">
+        <div class="r-label">평균 감정 강도</div>
+        <div class="r-value">${report.averageIntensity.toFixed(1)} / 5</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="r-label" style="margin-bottom:10px;">이번 주 가장 자주 느낀 감정</div>
+      <div style="font-size:16px; font-weight:700;">
+        ${report.weekTopEmotion ? emojiOf(report.weekTopEmotion.emotion) + ' ' + report.weekTopEmotion.emotion + ' ' + report.weekTopEmotion.count + '회' : '이번 주 기록이 없어요.'}
+      </div>
+    </div>
+
+    <div class="section-title">감정별 빈도</div>
+    <div class="card">${barsHTML}</div>
+
+    <div class="section-title">최근 나에게 도움이 된 행동</div>
+    <div class="card">${actionsHTML}</div>
+
+    <div class="section-title">마음 패턴 살펴보기</div>
+    <div class="card">${sentencesHTML}</div>
+  `;
+}
+
+function generateEmotionReport(records) {
+  const weekRecords = getRecordsInLastNDays(records, 7);
+  const prevWeekRecords = records.filter(r => {
+    const d = new Date(r.date + 'T00:00:00');
+    const start = new Date(); start.setHours(0,0,0,0); start.setDate(start.getDate() - 14);
+    const end = new Date(); end.setHours(0,0,0,0); end.setDate(end.getDate() - 7);
+    return d >= start && d < end;
+  });
+
+  const overallStats = calculateEmotionStats(records);
+  const weekStats = calculateEmotionStats(weekRecords);
+
+  const maxCount = Math.max(...Object.values(overallStats.emotionCounts));
+  const emotionBars = Object.keys(overallStats.emotionCounts)
+    .sort((a, b) => overallStats.emotionCounts[b] - overallStats.emotionCounts[a])
+    .map(emotion => ({
+      emotion,
+      count: overallStats.emotionCounts[emotion],
+      percent: Math.round((overallStats.emotionCounts[emotion] / maxCount) * 100),
+    }));
+
+  const topActions = Object.keys(overallStats.actionCounts)
+    .filter(a => a !== '아직 모르겠음')
+    .sort((a, b) => overallStats.actionCounts[b] - overallStats.actionCounts[a])
+    .slice(0, 3)
+    .map(name => ({ name, count: overallStats.actionCounts[name] }));
+
+  const weekTopEmotion = weekStats.mostFrequentEmotion
+    ? { emotion: weekStats.mostFrequentEmotion, count: weekStats.emotionCounts[weekStats.mostFrequentEmotion] }
+    : null;
+
+  const patternSentences = generatePatternSentences(records, weekRecords, prevWeekRecords, overallStats);
+
+  return {
+    weekCount: weekRecords.length,
+    weekTopEmotion,
+    averageIntensity: overallStats.averageIntensity,
+    emotionBars,
+    topActions,
+    patternSentences,
+  };
+}
+
+function generatePatternSentences(records, weekRecords, prevWeekRecords, overallStats) {
+  const sentences = [];
+
+  if (overallStats.mostFrequentEmotion) {
+    sentences.push(`최근 가장 자주 기록한 감정은 '${overallStats.mostFrequentEmotion}'이에요.`);
+  }
+
+  const topActionEntries = Object.entries(overallStats.actionCounts)
+    .filter(([name]) => name !== '아직 모르겠음')
+    .sort((a, b) => b[1] - a[1]);
+  if (topActionEntries.length > 0) {
+    sentences.push(`최근 기록에서 ${topActionEntries[0][0]}이 도움이 된 행동으로 가장 자주 등장했어요.`);
+  }
+
+  if (weekRecords.length > prevWeekRecords.length) {
+    sentences.push('이번 주에는 지난주보다 감정 기록을 더 자주 남겼어요.');
+  } else if (weekRecords.length < prevWeekRecords.length && prevWeekRecords.length > 0) {
+    sentences.push('이번 주에는 지난주보다 감정 기록이 조금 적었어요.');
+  }
+
+  const highestIntensityRecord = records.reduce((max, r) => (!max || r.intensity > max.intensity ? r : max), null);
+  if (highestIntensityRecord) {
+    sentences.push(`감정 강도가 가장 높았던 날은 ${formatDateKR(highestIntensityRecord.date)}이었어요.`);
+  }
+
+  return sentences;
+}
+
+/* ---------------------------------------------------------
+   초기 진입
+--------------------------------------------------------- */
+window.addEventListener('DOMContentLoaded', () => {
+  showScreen('home');
+});
+</script>
+</body>
+</html>
