@@ -12,6 +12,7 @@ create table public.emotion_records (
   detail text default '',
   body_reaction text[] not null default '{}',
   helpful_actions text[] not null default '{}',
+  useful boolean,
   created_at timestamptz not null default now()
 );
 
@@ -22,6 +23,9 @@ create policy "select_own_records" on public.emotion_records
 
 create policy "insert_own_records" on public.emotion_records
   for insert with check (auth.uid() = user_id);
+
+create policy "update_own_records" on public.emotion_records
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 create policy "delete_own_records" on public.emotion_records
   for delete using (auth.uid() = user_id);

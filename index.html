@@ -313,6 +313,16 @@
     <div id="step-content"></div>
   </div>
 
+  <!-- ============ FEEDBACK SCREEN ============ -->
+  <div class="screen" id="screen-feedback">
+    <div class="complete-icon">🤔</div>
+    <div class="complete-title">이 기록이 도움이 되었나요?</div>
+    <div class="step-nav" style="margin-top:6px;">
+      <button class="btn btn-secondary" onclick="submitUsefulFeedback(false)">아니요</button>
+      <button class="btn btn-primary" onclick="submitUsefulFeedback(true)">예</button>
+    </div>
+  </div>
+
   <!-- ============ COMPLETE SCREEN ============ -->
   <div class="screen" id="screen-complete">
     <div class="complete-icon">🌿</div>
@@ -467,6 +477,7 @@ function mapRowToRecord(row) {
     detail: row.detail || '',
     bodyReaction: row.body_reaction || [],
     helpfulActions: row.helpful_actions || [],
+    useful: row.useful,
   };
 }
 
@@ -773,6 +784,8 @@ function goToStep(n) {
 /* ---------------------------------------------------------
    기록 저장 완료 처리
 --------------------------------------------------------- */
+let pendingFeedbackRecord = null;
+
 async function finishRecord() {
   const now = new Date();
   const record = {
@@ -787,11 +800,33 @@ async function finishRecord() {
   };
   try {
     const saved = await saveEmotionRecord(record);
-    renderCompleteScreen(saved);
-    showScreen('complete');
+    pendingFeedbackRecord = saved;
+    showScreen('feedback');
   } catch (e) {
     // 오류 메시지는 saveEmotionRecord에서 이미 안내됨
   }
+}
+
+async function submitUsefulFeedback(isUseful) {
+  const record = pendingFeedbackRecord;
+  if (!record) return;
+
+  const { error } = await supabaseClient
+    .from('emotion_records')
+    .update({ useful: isUseful })
+    .eq('id', record.id);
+
+  if (error) {
+    console.error(error);
+  } else {
+    record.useful = isUseful;
+    const cached = recordsCache.find(r => r.id === record.id);
+    if (cached) cached.useful = isUseful;
+  }
+
+  pendingFeedbackRecord = null;
+  renderCompleteScreen(record);
+  showScreen('complete');
 }
 
 function renderCompleteScreen(record) {
