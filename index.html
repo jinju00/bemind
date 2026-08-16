@@ -246,10 +246,34 @@
   @media (min-width: 641px) {
     #app { box-shadow: 0 0 30px rgba(0,0,0,0.06); }
   }
+
+  .login-input { min-height: auto; padding: 14px; }
+  .login-message { font-size: 13px; color: var(--text-sub); margin-top: 10px; min-height: 18px; line-height: 1.5; }
+  .account-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .account-email { font-size: 12.5px; color: var(--text-sub); }
+  .account-logout { background: none; border: none; color: var(--danger-text); font-size: 12.5px; cursor: pointer; font-family: inherit; padding: 4px; }
 </style>
 </head>
 <body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <div id="app">
+
+  <!-- ============ LOGIN SCREEN ============ -->
+  <div class="screen" id="screen-login">
+    <div class="logo-area">
+      <div class="logo-text">BeMind</div>
+      <div class="logo-tagline">오늘의 마음을 천천히 들여다보세요.</div>
+    </div>
+    <div class="card">
+      <div class="step-question" style="font-size:16px; margin-bottom:14px;">이메일로 로그인</div>
+      <input type="email" id="login-email" class="text-input login-input" placeholder="you@example.com" autocomplete="email">
+      <div class="login-message" id="login-message"></div>
+      <button class="btn btn-primary" style="width:100%; margin-top:14px;" onclick="handleSendMagicLink()">로그인 링크 받기</button>
+    </div>
+    <div class="disclaimer">
+      입력한 이메일로 로그인 링크를 보내드려요. 링크를 누르면 자동으로 로그인됩니다.
+    </div>
+  </div>
 
   <!-- ============ HOME SCREEN ============ -->
   <div class="screen" id="screen-home">
@@ -306,6 +330,10 @@
     <div id="timeline-list"></div>
 
     <div class="danger-zone">
+      <div class="account-row">
+        <span class="account-email" id="account-email-label"></span>
+        <button class="account-logout" onclick="handleLogout()">로그아웃</button>
+      </div>
       <button class="btn btn-secondary" onclick="addSampleRecords()">샘플 기록 추가</button>
       <button class="btn btn-outline-danger" onclick="handleDeleteAll()">모든 기록 삭제</button>
     </div>
@@ -339,10 +367,15 @@
 <script>
 /* =========================================================
    BeMind - 감정 기록 및 자기이해 웹앱 (MVP)
-   단일 HTML SPA / Vanilla JS / localStorage 기반
+   단일 HTML SPA / Vanilla JS / Supabase (Postgres + Auth) 기반
 ========================================================= */
 
-const STORAGE_KEY = 'bemind_records';
+const SUPABASE_URL = 'https://adrqcykckkrvoezexitq.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkcnFjeWtja2tydm9lemV4aXRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4ODQ5NTIsImV4cCI6MjEwMjQ2MDk1Mn0.A4oi-yKifJakZWGS29Cs94aqeyM9b1-BqJWN6A_r7e4';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let currentUser = null;
+let recordsCache = [];
 
 /* ---------------------------------------------------------
    감정 / 신체반응 / 도움행동 정의
@@ -408,32 +441,71 @@ function containsCrisisExpression(text) {
 }
 
 /* ---------------------------------------------------------
-   localStorage 불러오기 / 감정 기록 저장
+   Supabase 기반 감정 기록 불러오기 / 저장 / 삭제
 --------------------------------------------------------- */
-function loadEmotionRecords() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
+function mapRowToRecord(row) {
+  return {
+    id: row.id,
+    date: row.date,
+    time: row.time,
+    emotion: row.emotion,
+    intensity: row.intensity,
+    event: row.event || '',
+    detail: row.detail || '',
+    bodyReaction: row.body_reaction || [],
+    helpfulActions: row.helpful_actions || [],
+  };
+}
+
+async function refreshRecordsCache() {
+  const { data, error } = await supabaseClient
+    .from('emotion_records')
+    .select('*')
+    .order('date', { ascending: true })
+    .order('time', { ascending: true });
+  if (error) {
+    console.error(error);
+    recordsCache = [];
+    return;
   }
+  recordsCache = (data || []).map(mapRowToRecord);
 }
 
-function persistRecords(records) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+async function saveEmotionRecord(record) {
+  const { data, error } = await supabaseClient
+    .from('emotion_records')
+    .insert({
+      user_id: currentUser.id,
+      date: record.date,
+      time: record.time,
+      emotion: record.emotion,
+      intensity: record.intensity,
+      event: record.event,
+      detail: record.detail,
+      body_reaction: record.bodyReaction,
+      helpful_actions: record.helpfulActions,
+    })
+    .select()
+    .single();
+  if (error) {
+    alert('기록을 저장하는 중 문제가 발생했어요. 다시 시도해주세요.');
+    throw error;
+  }
+  const saved = mapRowToRecord(data);
+  recordsCache.push(saved);
+  return saved;
 }
 
-function saveEmotionRecord(record) {
-  const records = loadEmotionRecords();
-  const nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-  record.id = nextId;
-  records.push(record);
-  persistRecords(records);
-  return record;
-}
-
-function deleteAllRecords() {
-  localStorage.removeItem(STORAGE_KEY);
+async function deleteAllRecords() {
+  const { error } = await supabaseClient
+    .from('emotion_records')
+    .delete()
+    .eq('user_id', currentUser.id);
+  if (error) {
+    alert('기록을 삭제하는 중 문제가 발생했어요. 다시 시도해주세요.');
+    throw error;
+  }
+  recordsCache = [];
 }
 
 /* ---------------------------------------------------------
@@ -464,7 +536,7 @@ function showScreen(name) {
    홈 화면 렌더링
 --------------------------------------------------------- */
 function renderHome() {
-  const records = loadEmotionRecords();
+  const records = recordsCache;
   const weekRecords = getRecordsInLastNDays(records, 7);
 
   const container = document.getElementById('home-summary');
@@ -688,7 +760,7 @@ function goToStep(n) {
 /* ---------------------------------------------------------
    기록 저장 완료 처리
 --------------------------------------------------------- */
-function finishRecord() {
+async function finishRecord() {
   const now = new Date();
   const record = {
     date: formatDateISO(now),
@@ -700,9 +772,13 @@ function finishRecord() {
     bodyReaction: draft.bodyReaction,
     helpfulActions: draft.helpfulActions,
   };
-  const saved = saveEmotionRecord(record);
-  renderCompleteScreen(saved);
-  showScreen('complete');
+  try {
+    const saved = await saveEmotionRecord(record);
+    renderCompleteScreen(saved);
+    showScreen('complete');
+  } catch (e) {
+    // 오류 메시지는 saveEmotionRecord에서 이미 안내됨
+  }
 }
 
 function renderCompleteScreen(record) {
@@ -758,7 +834,7 @@ function changeCalendarMonth(delta) {
 }
 
 function renderCalendar() {
-  const records = loadEmotionRecords();
+  const records = recordsCache;
   const recordByDate = {};
   records.forEach(r => { recordByDate[r.date] = r; }); // 같은 날 여러 기록이면 마지막 기록 표시
 
@@ -802,7 +878,10 @@ let expandedRecordId = null;
 function renderTimeline() {
   renderCalendar();
 
-  const records = loadEmotionRecords().slice().sort((a, b) => {
+  const emailLabel = document.getElementById('account-email-label');
+  if (emailLabel) emailLabel.textContent = currentUser ? currentUser.email : '';
+
+  const records = recordsCache.slice().sort((a, b) => {
     const da = a.date + ' ' + a.time, db = b.date + ' ' + b.time;
     return db.localeCompare(da);
   });
@@ -844,7 +923,7 @@ function toggleRecordDetail(id) {
 /* ---------------------------------------------------------
    샘플 데이터 생성 / 전체 삭제
 --------------------------------------------------------- */
-function addSampleRecords() {
+async function addSampleRecords() {
   const samples = [
     { offset: 9, emotion: '불안',   intensity: 4, event: '내일 발표가 있어서 계속 걱정됐다.', detail: '발표 준비가 부족하다고 느낄 때 가장 불안했다.', bodyReaction: ['심장이 빨리 뜀', '어깨가 긴장됨'], helpfulActions: ['산책', '음악 듣기'] },
     { offset: 8, emotion: '피곤함', intensity: 3, event: '야근이 이어져서 체력이 떨어졌다.', detail: '오후 회의가 가장 에너지를 많이 썼다.', bodyReaction: ['머리가 무거움'], helpfulActions: ['잠자기', '혼자 쉬기'] },
@@ -858,34 +937,36 @@ function addSampleRecords() {
     { offset: 0, emotion: '편안함', intensity: 3, event: '오늘은 무리하지 않고 천천히 보냈다.', detail: '산책하며 생각을 정리한 게 좋았다.', bodyReaction: ['편안함'], helpfulActions: ['산책'] },
   ];
 
-  const records = loadEmotionRecords();
-  let nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
-
-  samples.forEach(s => {
+  const rows = samples.map(s => {
     const d = new Date();
     d.setDate(d.getDate() - s.offset);
-    records.push({
-      id: nextId++,
+    return {
+      user_id: currentUser.id,
       date: formatDateISO(d),
       time: '21:0' + (s.offset % 6),
       emotion: s.emotion,
       intensity: s.intensity,
       event: s.event,
       detail: s.detail,
-      bodyReaction: s.bodyReaction,
-      helpfulActions: s.helpfulActions,
-    });
+      body_reaction: s.bodyReaction,
+      helpful_actions: s.helpfulActions,
+    };
   });
 
-  persistRecords(records);
+  const { error } = await supabaseClient.from('emotion_records').insert(rows);
+  if (error) {
+    alert('샘플 데이터를 추가하는 중 문제가 발생했어요.');
+    return;
+  }
+  await refreshRecordsCache();
   renderTimeline();
   if (currentScreen === 'home') renderHome();
   if (currentScreen === 'report') renderReport();
 }
 
-function handleDeleteAll() {
+async function handleDeleteAll() {
   if (confirm('정말 모든 기록을 삭제하시겠어요?')) {
-    deleteAllRecords();
+    await deleteAllRecords();
     renderTimeline();
   }
 }
@@ -926,7 +1007,7 @@ function calculateEmotionStats(records) {
    패턴 리포트 생성
 --------------------------------------------------------- */
 function renderReport() {
-  const records = loadEmotionRecords();
+  const records = recordsCache;
   const el = document.getElementById('report-content');
 
   if (records.length < 3) {
@@ -1061,10 +1142,61 @@ function generatePatternSentences(records, weekRecords, prevWeekRecords, overall
 }
 
 /* ---------------------------------------------------------
+   인증 (이메일 매직링크)
+--------------------------------------------------------- */
+async function handleSendMagicLink() {
+  const emailInput = document.getElementById('login-email');
+  const msgEl = document.getElementById('login-message');
+  const email = emailInput.value.trim();
+
+  if (!email) {
+    msgEl.textContent = '이메일을 입력해주세요.';
+    return;
+  }
+
+  msgEl.textContent = '전송 중...';
+  const { error } = await supabaseClient.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: window.location.href.split('#')[0].split('?')[0] },
+  });
+
+  if (error) {
+    msgEl.textContent = '오류가 발생했어요: ' + error.message;
+    return;
+  }
+  msgEl.textContent = '메일함을 확인해서 로그인 링크를 눌러주세요.';
+}
+
+async function handleLogout() {
+  await supabaseClient.auth.signOut();
+}
+
+async function handleAuthenticated(user) {
+  currentUser = user;
+  await refreshRecordsCache();
+  showScreen('home');
+}
+
+/* ---------------------------------------------------------
    초기 진입
 --------------------------------------------------------- */
-window.addEventListener('DOMContentLoaded', () => {
-  showScreen('home');
+window.addEventListener('DOMContentLoaded', async () => {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    await handleAuthenticated(session.user);
+  } else {
+    showScreen('login');
+  }
+
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session) {
+      handleAuthenticated(session.user);
+    } else if (event === 'SIGNED_OUT') {
+      currentUser = null;
+      recordsCache = [];
+      showScreen('login');
+    }
+  });
 });
 </script>
 </body>
