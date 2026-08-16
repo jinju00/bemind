@@ -811,6 +811,10 @@ async function submitUsefulFeedback(isUseful) {
   const record = pendingFeedbackRecord;
   if (!record) return;
 
+  if (window.gtag) {
+    gtag('event', 'record_feedback', { feedback_value: isUseful ? 'yes' : 'no' });
+  }
+
   const { error } = await supabaseClient
     .from('emotion_records')
     .update({ useful: isUseful })
